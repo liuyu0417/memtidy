@@ -1,0 +1,10 @@
+{
+  "name": "memtidy",
+  "version": "1.0.0",
+  "description": "Windows 内存工作集/缓存/页面链表清理工具 - Node.js 版 (koffi FFI)",
+  "main": "memtidy.js",
+  "bin": { "memtidy": "memtidy.js" },
+  "scripts": { "start": "node memtidy.js" },
+  "dependencies": { "koffi": "^2.0.0" },
+  "license": "MIT"
+}
