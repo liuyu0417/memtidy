@@ -21,6 +21,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from memtidy import ACTIONS, Result, environment, is_admin, run_action  # noqa: E402
+import memstats  # noqa: E402
+from memstats import fmt_bytes  # noqa: E402
 
 # ---------------------------------------------------------------- Win11 DWM
 
@@ -173,6 +175,101 @@ class Card(tk.Frame):
 # ---------------------------------------------------------------- app
 
 
+class MetricsBar(tk.Frame):
+    """四格实时内存读数 + 清理前后差值。"""
+
+    FIELDS = (
+        ("available", "可用内存"),
+        ("standby", "备用缓存"),
+        ("cache", "文件缓存"),
+        ("used", "已用"),
+    )
+
+    def __init__(self, master, **kw):
+        super().__init__(master, bg=BG_CARD, highlightthickness=1,
+                         highlightbackground="#33333c", **kw)
+        self.baseline: memstats.MemorySnapshot | None = None
+        self.cells: dict[str, tuple[tk.Label, tk.Label]] = {}
+
+        box = tk.Frame(self, bg=BG_CARD)
+        box.pack(fill="both", expand=True, padx=16, pady=12)
+
+        for key, label in self.FIELDS:
+            col = tk.Frame(box, bg=BG_CARD)
+            col.pack(side="left", expand=True, fill="x")
+
+            tk.Label(col, text=label, bg=BG_CARD, fg=FG_DIM,
+                     font=("Microsoft YaHei UI", 8)).pack(anchor="w")
+            val = tk.Label(col, text="—", bg=BG_CARD, fg=FG,
+                           font=("Segoe UI Variable Display", 15, "bold"))
+            val.pack(anchor="w")
+            delta = tk.Label(col, text="", bg=BG_CARD, fg=FG_DIM,
+                             font=("Consolas", 8))
+            delta.pack(anchor="w")
+
+            self.cells[key] = (val, delta)
+
+        self.lbl_note = tk.Label(box, text="", bg=BG_CARD, fg=FG_DIM,
+                                 font=("Microsoft YaHei UI", 8), anchor="e")
+        self.lbl_note.pack(side="right", padx=(8, 0))
+
+    def _values(self, s: memstats.MemorySnapshot) -> dict[str, int]:
+        return {
+            "available": s.available,
+            "standby": s.standby,
+            "cache": s.cache,
+            "used": s.used,
+        }
+
+    def refresh_baseline(self) -> None:
+        """首次进入界面（或点刷新）时记下基线。"""
+        try:
+            s = memstats.snapshot()
+        except Exception:
+            return
+        self.baseline = s
+        self._render(s, None)
+
+    def set_baseline(self, s: memstats.MemorySnapshot) -> None:
+        self.baseline = s
+
+    def show_after(self, after: memstats.MemorySnapshot) -> None:
+        self._render(after, self.baseline)
+
+    def _render(self, cur, base) -> None:
+        vals = self._values(cur)
+        base_vals = self._values(base) if base else {}
+        for key, _label in self.FIELDS:
+            val_lbl, delta_lbl = self.cells[key]
+            val_lbl.configure(text=fmt_bytes(vals[key]))
+            high = {"available": True, "used": False}.get(key, False)
+            val_lbl.configure(
+                fg=OK_COLOR if high and vals[key] > 0.9 * cur.total * 0.3 else FG)
+
+            if not base:
+                delta_lbl.configure(text="", fg=FG_DIM)
+                continue
+            diff = vals[key] - base_vals.get(key, 0)
+            if abs(diff) < 32 * 1024 * 1024:      # 小于 32MB 不显示噪声
+                delta_lbl.configure(text="≈ 无变化", fg=FG_DIM)
+                continue
+            gain = (diff < 0) if key != "available" else (diff > 0)
+            arrow = "↓" if diff < 0 else "↑"
+            delta_lbl.configure(
+                text=f"{arrow} {fmt_bytes(abs(diff))}",
+                fg=OK_COLOR if gain else WARN_COLOR)
+
+        if base:
+            freed = (cur.available - base.available)
+            if freed > 32 * 1024 * 1024:
+                self.lbl_note.configure(
+                    text=f"本次释放 {fmt_bytes(freed)}",
+                    fg=OK_COLOR)
+            else:
+                self.lbl_note.configure(text="", fg=FG_DIM)
+
+
+
 class App:
     def __init__(self, root: tk.Tk):
         self.root = root
@@ -214,6 +311,11 @@ class App:
         self.lbl_plat = tk.Label(stat, text=env["platform"], bg=BG, fg=FG_DIM,
                                  font=("Consolas", 8))
         self.lbl_plat.pack(side="right")
+
+        # ---- metrics strip
+        self.metrics = MetricsBar(self.root)
+        self.metrics.pack(fill="x", padx=18, pady=(0, 10))
+        self.metrics.refresh_baseline()
 
         # ---- cards
         body = tk.Frame(self.root, bg=BG)
@@ -258,6 +360,7 @@ class App:
         self.btn_all.configure(state="disabled")
         self.btn_dry.configure(state="disabled")
         self.lbl_msg.configure(text="执行中…", fg=FG_DIM)
+        self.metrics.refresh_baseline()      # 执行前定基线
 
         admin = is_admin()
 
@@ -309,6 +412,14 @@ class App:
             text="完成 · " + " / ".join(parts) if parts else "完成",
             fg=OK_COLOR if not fail else WARN_COLOR)
 
+        # 清理后重新采样：这是"到底有没有用"的唯一硬证据
+        try:
+            if self.metrics.baseline:
+                self.root.after(700, lambda: self.metrics.show_after(
+                    memstats.snapshot()))
+        except Exception:
+            pass
+
         for c in self.cards.values():
             c.set_enabled(True)
             c.btn.configure(text="执行")
@@ -346,6 +457,17 @@ def selftest(log_path: str) -> int:
         log(f"card {code:<12} title={card.title.cget('text')} "
             f"btn={card.btn.cget('text')} state={card.btn.cget('state')}")
 
+    log("--- metrics baseline ---")
+    b = app.metrics.baseline
+    if b:
+        log(f"total={fmt_bytes(b.total)} available={fmt_bytes(b.available)} "
+            f"standby={fmt_bytes(b.standby)} cache={fmt_bytes(b.cache)}")
+        for key, _ in MetricsBar.FIELDS:
+            val, delta = app.metrics.cells[key]
+            log(f"  cell {key:<10} value={val.cget('text')} delta={delta.cget('text')}")
+    else:
+        log("baseline=None  <-- 失败")
+
     admin = is_admin()
     log(f"--- dry run (admin={admin}) ---")
     for a in ACTIONS:
@@ -365,6 +487,20 @@ def selftest(log_path: str) -> int:
 
     ok = sum(1 for c in app.cards.values() if "成功" in c.state.cget("text"))
     log(f"--- summary: {ok}/{len(ACTIONS)} ok, window_exists={bool(root.winfo_exists())} ---")
+
+    # 清理后重新采样，验证 memo 差值是否真的显示出来
+    import time
+    time.sleep(0.8)
+    after = memstats.snapshot()
+    app.metrics.show_after(after)
+    root.update()
+    log("--- after-clean metrics ---")
+    log(f"available={fmt_bytes(after.available)} standby={fmt_bytes(after.standby)} "
+        f"cache={fmt_bytes(after.cache)}")
+    for key, _ in MetricsBar.FIELDS:
+        val, delta = app.metrics.cells[key]
+        log(f"  cell {key:<10} value={val.cget('text'):<12} delta={delta.cget('text')}")
+    log(f"note={app.metrics.lbl_note.cget('text')!r}")
 
     root.destroy()
     with open(log_path, "w", encoding="utf-8") as f:

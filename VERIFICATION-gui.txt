@@ -8,7 +8,26 @@ mica_applied=True
    0 Frame      Frame        716x30
    1 Label      Label        168x30
    1 Label      Label        231x25
-   0 Frame      Frame        724x597
+   0 MetricsBar Frame        724x124
+   1 Frame      Frame        690x98
+   2 Frame      Frame        167x98
+   3 Label      Label        70x27
+   3 Label      Label        112x46
+   3 Label      Label        6x25
+   2 Frame      Frame        163x98
+   3 Label      Label        70x27
+   3 Label      Label        108x46
+   3 Label      Label        6x25
+   2 Frame      Frame        162x98
+   3 Label      Label        70x27
+   3 Label      Label        107x46
+   3 Label      Label        6x25
+   2 Frame      Frame        184x98
+   3 Label      Label        38x27
+   3 Label      Label        129x46
+   3 Label      Label        6x25
+   2 Label      Label        6x27
+   0 Frame      Frame        724x463
    1 Card       Frame        724x150
    2 Frame      Frame        694x124
    3 Frame      Frame        694x36
@@ -25,22 +44,22 @@ mica_applied=True
    4 Label      Label        6x29
    3 Label      Label        694x30
    3 Button     Button       79x42
-   1 Card       Frame        724x150
-   2 Frame      Frame        694x124
+   1 Card       Frame        724x139
+   2 Frame      Frame        694x113
    3 Frame      Frame        694x36
    4 Label      Label        40x34
    4 Label      Label        182x36
    4 Label      Label        6x29
    3 Label      Label        694x30
-   3 Button     Button       79x42
-   1 Card       Frame        724x115
-   2 Frame      Frame        694x89
-   3 Frame      Frame        694x36
-   4 Label      Label        40x34
-   4 Label      Label        138x36
-   4 Label      Label        6x29
-   3 Label      Label        694x30
-   3 Button     Button       79x7
+   3 Button     Button       79x31
+   1 Card       Frame        1x1
+   2 Frame      Frame        1x1
+   3 Frame      Frame        1x1
+   4 Label      Label        1x1
+   4 Label      Label        1x1
+   4 Label      Label        1x1
+   3 Label      Label        1x1
+   3 Button     Button       1x1
    1 Card       Frame        1x1
    2 Frame      Frame        1x1
    3 Frame      Frame        1x1
@@ -68,6 +87,12 @@ card modified-page title=清空修改页面列表 btn=执行 state=normal
 card standby      title=清空备用列表 btn=执行 state=normal
 card standby-low  title=清空优先级 0 备用列表 btn=执行 state=normal
 card file-cache   title=清空系统文件缓存 btn=执行 state=normal
+--- metrics baseline ---
+total=31.71 GB available=3.07 GB standby=1.63 GB cache=107 MB
+  cell available  value=3.07 GB delta=
+  cell standby    value=1.63 GB delta=
+  cell cache      value=107 MB delta=
+  cell used       value=28.64 GB delta=
 --- dry run (admin=True) ---
 working-set  status=dry-run  label=试运行
 system-ws    status=dry-run  label=试运行
@@ -83,3 +108,10 @@ standby      status=ok       nt=0x00000000   detail='成功' label=成功 · NTS
 standby-low  status=ok       nt=0x00000000   detail='成功' label=成功 · NTSTATUS 0x00000000
 file-cache   status=ok       nt=0x00000000   detail='成功' label=成功 · NTSTATUS 0x00000000
 --- summary: 6/6 ok, window_exists=True ---
+--- after-clean metrics ---
+available=11.69 GB standby=37 MB cache=1 MB
+  cell available  value=11.69 GB     delta=↑ 8.62 GB
+  cell standby    value=37 MB        delta=↓ 1.60 GB
+  cell cache      value=1 MB         delta=↓ 107 MB
+  cell used       value=20.02 GB     delta=↓ 8.62 GB
+note='本次释放 8.62 GB'

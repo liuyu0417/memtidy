@@ -35,6 +35,19 @@ memtidy.exe
 
 点"试运行"只探权限、不实际执行，适合先确认哪些动作可用。
 
+### 清理前后对比
+
+界面顶部四格实时读数（可用内存 / 备用缓存 / 文件缓存 / 已用），执行前自动记基线，执行后重新采样并显示差值：
+
+```
+可用内存   3.07 GB  →  11.69 GB   ↑ 8.62 GB
+备用缓存   1.63 GB  →  37 MB      ↓ 1.60 GB
+文件缓存   107 MB   →  1 MB       ↓ 107 MB
+已用       28.64 GB →  20.02 GB   ↓ 8.62 GB
+```
+
+数字来自 `GlobalMemoryStatusEx` 与 PDH 计数器（`\Memory\Standby Cache Normal Priority Bytes`、`\Memory\Cache Bytes`），不是估算。差值小于 32 MB 时显示"≈ 无变化"，避免噪声当成果。
+
 ### CLI
 
 ```powershell
@@ -67,6 +80,16 @@ python memtidy.py --json all
 ```
 
 判定标准：六项 `status=ok`、`NTSTATUS 0x00000000`。
+
+实测（32 GB 内存机器，管理员执行"全部清理"）：
+
+```
+before  available=3.07 GB  standby=1.63 GB  cache=107 MB  used=28.64 GB
+after   available=11.69 GB standby=37 MB    cache=1 MB    used=20.02 GB
+                          → 释放 8.62 GB
+```
+
+第二次不同负载下的记录：`available 6.36 GB → 10.74 GB`，释放 `4.39 GB`。释放量取决于清理前备用列表里堆了多少，不是固定值。
 
 ## 边界
 
